@@ -16,7 +16,8 @@ public class motors extends LinearOpMode {
     //red
     DcMotor backRight;
     //green
-
+    DcMotor intake;
+    DcMotor shoot;
     @Override
     public void runOpMode() {
 
@@ -25,12 +26,16 @@ public class motors extends LinearOpMode {
         frontRight = hardwareMap.get(DcMotor.class, "frontRight");
         backLeft = hardwareMap.get(DcMotor.class, "backLeft");
         backRight = hardwareMap.get(DcMotor.class, "backRight");
-
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        shoot = hardwareMap.get(DcMotor.class, "shoot");
 // Reverse right side motors
         frontRight.setDirection(DcMotorSimple.Direction.REVERSE);
         backRight.setDirection(DcMotorSimple.Direction.REVERSE);
         frontLeft.setDirection(DcMotorSimple.Direction.FORWARD);
         backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
+        intake.setDirection(DcMotorSimple.Direction.FORWARD);
+        shoot.setDirection(DcMotorSimple.Direction.FORWARD);
+
 
 // Turn encoders off
     //    frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -63,6 +68,16 @@ public class motors extends LinearOpMode {
                 fr /= max;
                 bl /= max;
                 br /= max;
+            }
+            if (gamepad1.y) {
+                intake.setPower(1);
+            } else {
+                intake.setPower(0);
+            }
+            if (gamepad2.a) {
+                shoot.setPower(1);
+            } else {
+                shoot.setPower(0);
             }
 
 // Set motor powers
