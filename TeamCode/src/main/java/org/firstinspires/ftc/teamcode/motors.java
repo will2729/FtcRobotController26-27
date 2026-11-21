@@ -38,10 +38,6 @@ public class motors extends LinearOpMode {
 
 
 // Turn encoders off
-    //    frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-      //  frontRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        //backLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        //backRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         waitForStart();
 
@@ -53,21 +49,21 @@ public class motors extends LinearOpMode {
             double rx = gamepad1.right_stick_x; // Turn
 
 // Mecanum calculations
-            double fl = y + x + rx;
-            double fr = y - x - rx;
-            double bl = y - x + rx;
-            double br = y + x - rx;
+            double fLeft = y + x + rx;
+            double fRight = y - x - rx;
+            double bLeft = y - x + rx;
+            double bRight = y + x - rx;
 
 // Normalize powers
-            double max = Math.max(Math.abs(fl),
-                    Math.max(Math.abs(fr),
-                            Math.max(Math.abs(bl), Math.abs(br))));
+            double max = Math.max(Math.abs(fLeft),
+                    Math.max(Math.abs(fRight),
+                            Math.max(Math.abs(bLeft), Math.abs(bRight))));
 
             if (max > 1.0) {
-                fl /= max;
-                fr /= max;
-                bl /= max;
-                br /= max;
+                fLeft /= max;
+                fRight /= max;
+                bLeft /= max;
+                bRight /= max;
             }
             if (gamepad1.y) {
                 intake.setPower(1);
@@ -81,10 +77,10 @@ public class motors extends LinearOpMode {
             }
 
 // Set motor powers
-            frontLeft.setPower(-fl);
-            frontRight.setPower(-fr);
-            backLeft.setPower(bl);
-            backRight.setPower(br);
+            frontLeft.setPower(-fLeft);
+            frontRight.setPower(-fRight);
+            backLeft.setPower(bLeft);
+            backRight.setPower(bRight);
         }
     }
 }
