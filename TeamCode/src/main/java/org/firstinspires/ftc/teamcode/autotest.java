@@ -1,31 +1,3 @@
-/* Copyright (c) 2017 FIRST. All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without modification,
- * are permitted (subject to the limitations in the disclaimer below) provided that
- * the following conditions are met:
- *
- * Redistributions of source code must retain the above copyright notice, this list
- * of conditions and the following disclaimer.
- *
- * Redistributions in binary form must reproduce the above copyright notice, this
- * list of conditions and the following disclaimer in the documentation and/or
- * other materials provided with the distribution.
- *
- * Neither the name of FIRST nor the names of its contributors may be used to endorse or
- * promote products derived from this software without specific prior written permission.
- *
- * NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS
- * LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
- * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
- * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
- * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
- * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
- * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
 
 package org.firstinspires.ftc.teamcode;
 
@@ -35,72 +7,399 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-/*
- * This OpMode illustrates the concept of driving a path based on time.
- * The code is structured as a LinearOpMode
- *
- * The code assumes that you do NOT have encoders on the wheels,
- *   otherwise you would use: RobotAutoDriveByEncoder;
- *
- *   The desired path in this example is:
- *   - Drive forward for 3 seconds
- *   - Spin right for 1.3 seconds
- *   - Drive Backward for 1 Second
- *
- *  The code is written in a simple form with no optimizations.
- *  However, there are several ways that this type of sequence could be streamlined,
- *
- * Use Android Studio to Copy this Class, and Paste it into your team's code folder with a new name.
- * Remove or comment out the @Disabled line to add this OpMode to the Driver Station OpMode list
- */
-
-@Autonomous(name="Robot: Auto Drive By Time", group="Robot")
-
+@Autonomous(name = "BIOBUZZ Drive Only Auto", group = "BIOBUZZ")
+@SuppressWarnings("unused")
 public class autotest extends LinearOpMode {
 
-    /* Declare OpMode members. */
-    DcMotor leftDrive;
-    DcMotor rightDrive;
-    DcMotor backLeft;
-    DcMotor backRight;
+    // =====================================
+    // DRIVE MOTORS
+    // =====================================
 
+    private DcMotor frontLeft;
+    private DcMotor frontRight;
+    private DcMotor backLeft;
+    private DcMotor backRight;
+
+    // =====================================
+    // CALCULATED ROBOT MEASUREMENTS
+    // =====================================
+
+    private static final double WHEEL_DIAMETER_MM = 104.0;
+
+    private static final double ENCODER_TICKS_PER_REV = 537.7;
+
+    private static final double TICKS_PER_INCH =
+            ENCODER_TICKS_PER_REV /
+                    (Math.PI * WHEEL_DIAMETER_MM / 25.4);
+
+    private static final double TRACK_WIDTH = 15.87;
+    private static final double WHEELBASE = 15.12;
+
+    private static final double ROTATION_RADIUS =
+            Math.sqrt(
+                    Math.pow(TRACK_WIDTH / 2.0, 2) +
+                            Math.pow(WHEELBASE / 2.0, 2)
+            );
+
+    // Calibration
+    private static final double DRIVE_CALIBRATION = 1.0;
+    private static final double TURN_CALIBRATION = 1.0;
+
+    // =====================================
+    // DRIVE SETTINGS
+    // =====================================
+
+    private static final double DRIVE_POWER = 0.5;
+    private static final double TURN_POWER = 0.4;
+
+    private static final int PATH_STEPS = 12;
+
+    private final ElapsedTime autoTimer = new ElapsedTime();
+
+    // =====================================
+    // MAIN AUTONOMOUS
+    // =====================================
 
     @Override
     public void runOpMode() {
 
-        // Initialize the drive system variables.
-        leftDrive  = hardwareMap.get(DcMotor.class, "frontLeft");
-        rightDrive = hardwareMap.get(DcMotor.class, "frontRight");
-        backLeft = hardwareMap.get(DcMotor.class,"backLeft");
-        backRight = hardwareMap.get(DcMotor.class,"backRight");
-        // To drive forward, most robots need the motor on one side to be reversed, because the axles point in opposite directions.
-        // When run, this OpMode should start both motors driving forward. So adjust these two lines based on your first test drive.
-        // Note: The settings here assume direct drive on left and right wheels.  Gear Reduction or 90 Deg drives may require direction flips
-        leftDrive.setDirection(DcMotorSimple.Direction.FORWARD);
-        rightDrive.setDirection(DcMotorSimple.Direction.REVERSE);
-        backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
-        backRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        initializeHardware();
 
-        // Send telemetry message to signify robot waiting;
-      //  telemetry.addData("Status", "Ready to run");    //
-      //  telemetry.update();
+        telemetry.addLine("BIOBUZZ DRIVE ONLY");
+        telemetry.addData("Ticks Per Inch", TICKS_PER_INCH);
+        telemetry.addData("Rotation Radius", ROTATION_RADIUS);
+        telemetry.addData("90 Degree Turn Ticks", getTurnTicks(90));
+        telemetry.addLine("Ready to start");
+        telemetry.update();
 
-        // Wait for the game to start (driver presses START)
         waitForStart();
 
-        // Step through each leg of the path, ensuring that the OpMode has not been stopped along the way.
+        if (!opModeIsActive()) {
+            stopDrive();
+            return;
+        }
 
-        // Step 1:  Drive forward for 3 seconds
+        autoTimer.reset();
 
-        leftDrive.setPower(1);
-        rightDrive.setPower(1);
-        backLeft.setPower(1);
-        backRight.setPower(1);
-        sleep(1000);
-        // Step 4:  Stop
-        leftDrive.setPower(0);
-        rightDrive.setPower(0);
-        backRight.setPower(0);
+        // FOLLOW CURVED PATH
+
+        followCurvedPath();
+
+        // STOP ROBOT
+
+        stopDrive();
+
+        telemetry.addLine("AUTONOMOUS COMPLETE");
+        telemetry.addData("Elapsed Time", autoTimer.seconds());
+        telemetry.update();
+    }
+
+    // =====================================
+    // INITIALIZE HARDWARE
+    // =====================================
+
+    private void initializeHardware() {
+
+        frontLeft = hardwareMap.get(
+                DcMotor.class, "frontLeft");
+
+        frontRight = hardwareMap.get(
+                DcMotor.class, "frontRight");
+
+        backLeft = hardwareMap.get(
+                DcMotor.class, "backLeft");
+
+        backRight = hardwareMap.get(
+                DcMotor.class, "backRight");
+
+        // Motor directions
+
+        frontLeft.setDirection(DcMotor.Direction.FORWARD);
+        backLeft.setDirection(DcMotor.Direction.FORWARD);
+
+        frontRight.setDirection(DcMotor.Direction.REVERSE);
+        backRight.setDirection(DcMotor.Direction.REVERSE);
+
+        // Brake when stopped
+
+        setBrake(frontLeft);
+        setBrake(frontRight);
+        setBrake(backLeft);
+        setBrake(backRight);
+
+        // Reset encoders
+
+        resetDriveEncoders();
+    }
+
+    private void setBrake(DcMotor motor) {
+
+        motor.setZeroPowerBehavior(
+                DcMotor.ZeroPowerBehavior.BRAKE);
+    }
+
+    // =====================================
+    // CURVED AUTONOMOUS PATH
+    // =====================================
+
+    private void followCurvedPath() {
+
+        // Coordinates in inches.
+        // X = right
+        // Y = forward
+
+        double x0 = 0;
+        double y0 = 0;
+
+        double x1 = 0;
+        double y1 = 22;
+
+        double x2 = 12;
+        double y2 = 44;
+
+        double x3 = 34;
+        double y3 = 58;
+
+        double previousX = x0;
+        double previousY = y0;
+
+        double previousHeading = 0;
+
+        for (int i = 1; i <= PATH_STEPS; i++) {
+
+            if (!opModeIsActive()) return;
+
+            double t = (double) i / PATH_STEPS;
+            double u = 1.0 - t;
+
+            // Cubic Bezier curve
+
+            double x =
+                    u*u*u*x0 +
+                            3*u*u*t*x1 +
+                            3*u*t*t*x2 +
+                            t*t*t*x3;
+
+            double y =
+                    u*u*u*y0 +
+                            3*u*u*t*y1 +
+                            3*u*t*t*y2 +
+                            t*t*t*y3;
+
+            // Calculate movement
+
+            double dx = x - previousX;
+            double dy = y - previousY;
+
+            double distance =
+                    Math.sqrt(dx*dx + dy*dy);
+
+            double heading = Math.toDegrees(
+                    Math.atan2(dx, dy));
+
+            double turn = heading - previousHeading;
+
+            // Normalize angle
+
+            while (turn > 180) turn -= 360;
+            while (turn < -180) turn += 360;
+
+            telemetry.addData("Path Step", i);
+            telemetry.addData("X Position", x);
+            telemetry.addData("Y Position", y);
+            telemetry.addData("Turn Angle", turn);
+            telemetry.addData("Elapsed Time", autoTimer.seconds());
+            telemetry.update();
+
+            // Turn toward next section
+
+            turnRobot(turn);
+
+            if (!opModeIsActive()) return;
+
+            // Drive forward
+
+            driveForward(distance);
+
+            previousX = x;
+            previousY = y;
+            previousHeading = heading;
+        }
+    }
+
+    // =====================================
+    // DRIVE FORWARD
+    // =====================================
+
+    private void driveForward(double inches) {
+
+        int ticks = (int)(
+                inches *
+                        TICKS_PER_INCH *
+                        DRIVE_CALIBRATION
+        );
+
+        moveMotors(
+                ticks,
+                ticks,
+                ticks,
+                ticks,
+                DRIVE_POWER
+        );
+    }
+
+    // =====================================
+    // CALCULATED TURNING
+    // =====================================
+
+    private int getTurnTicks(double degrees) {
+
+        double radians = Math.toRadians(degrees);
+
+        double wheelDistance =
+                ROTATION_RADIUS * radians;
+
+        return (int)(
+                wheelDistance *
+                        TICKS_PER_INCH *
+                        TURN_CALIBRATION
+        );
+    }
+
+    private void turnRobot(double degrees) {
+
+        int ticks = getTurnTicks(degrees);
+
+        moveMotors(
+                ticks,
+                -ticks,
+                ticks,
+                -ticks,
+                TURN_POWER
+        );
+    }
+
+    // =====================================
+    // ENCODER MOVEMENT
+    // =====================================
+
+    private void moveMotors(
+            int fl,
+            int fr,
+            int bl,
+            int br,
+            double power
+    ) {
+
+        if (!opModeIsActive()) return;
+
+        frontLeft.setTargetPosition(
+                frontLeft.getCurrentPosition() + fl);
+
+        frontRight.setTargetPosition(
+                frontRight.getCurrentPosition() + fr);
+
+        backLeft.setTargetPosition(
+                backLeft.getCurrentPosition() + bl);
+
+        backRight.setTargetPosition(
+                backRight.getCurrentPosition() + br);
+
+        frontLeft.setMode(
+                DcMotor.RunMode.RUN_TO_POSITION);
+
+        frontRight.setMode(
+                DcMotor.RunMode.RUN_TO_POSITION);
+
+        backLeft.setMode(
+                DcMotor.RunMode.RUN_TO_POSITION);
+
+        backRight.setMode(
+                DcMotor.RunMode.RUN_TO_POSITION);
+
+        frontLeft.setPower(Math.abs(power));
+        frontRight.setPower(Math.abs(power));
+        backLeft.setPower(Math.abs(power));
+        backRight.setPower(Math.abs(power));
+
+        int largestMove = Math.max(
+                Math.max(Math.abs(fl), Math.abs(fr)),
+                Math.max(Math.abs(bl), Math.abs(br))
+        );
+
+        double timeoutSeconds =
+                1.5 + largestMove /
+                        (TICKS_PER_INCH * 6.0);
+
+        ElapsedTime timer = new ElapsedTime();
+
+        while (
+                opModeIsActive() &&
+                        timer.seconds() < timeoutSeconds &&
+                        (frontLeft.isBusy() ||
+                                frontRight.isBusy() ||
+                                backLeft.isBusy() ||
+                                backRight.isBusy())
+        ) {
+
+            telemetry.addData(
+                    "Movement Time", timer.seconds());
+
+            telemetry.update();
+
+            idle();
+        }
+
+        stopDrive();
+
+        setDriveRunMode();
+    }
+
+    // =====================================
+    // STOP DRIVE MOTORS
+    // =====================================
+
+    private void stopDrive() {
+
+        frontLeft.setPower(0);
+        frontRight.setPower(0);
         backLeft.setPower(0);
+        backRight.setPower(0);
+    }
+
+    // =====================================
+    // RESET ENCODERS
+    // =====================================
+
+    private void resetDriveEncoders() {
+
+        frontLeft.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+
+        frontRight.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+
+        backLeft.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+
+        backRight.setMode(
+                DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+
+        setDriveRunMode();
+    }
+
+    private void setDriveRunMode() {
+
+        frontLeft.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER);
+
+        frontRight.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER);
+
+        backLeft.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER);
+
+        backRight.setMode(
+                DcMotor.RunMode.RUN_USING_ENCODER);
     }
 }
